@@ -22359,5 +22359,9 @@
         "v": "v"
       }
     }
-  ]
+  ],
+  "7edb6cd08f8f8600": "Affiche la barre latérale repliée en superposition lorsque le pointeur reste sur le bord gauche.",
+  "d5d79670432eda57": "Réinitialiser l'affichage de la barre latérale au survol par défaut",
+  "e0e129fe3a08d7c5": "Afficher la barre latérale au survol",
+  "e6e25d508b3ca01a": "barre latérale sidebar hover peek bord afficher superposition repliée fils glisser"
 }

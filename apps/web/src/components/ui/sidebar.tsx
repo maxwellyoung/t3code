@@ -25,7 +25,16 @@ import {
   setLocalStorageItem,
   writeLocalStorageValue,
 } from "~/hooks/useLocalStorage";
+import { isContextMenuOpen } from "~/contextMenuFallback";
 import { resolveSidebarState, type ResponsiveSidebarState } from "./sidebarState";
+import {
+  isHoverPeekPointerType,
+  shouldClosePeekForPointer,
+  SIDEBAR_HOVER_PEEK_CLOSE_DELAY_MS,
+  SIDEBAR_HOVER_PEEK_EXIT_MS,
+  SIDEBAR_HOVER_PEEK_HOLD_OPEN_SELECTOR,
+  SIDEBAR_HOVER_PEEK_OPEN_DELAY_MS,
+} from "./sidebarHoverPeek";
 import * as Schema from "effect/Schema";
 import { announceSidebarVisibility } from "~/lib/accessibilityAnnouncements";
 
@@ -300,10 +309,134 @@ function resolveSidebarResizable({
   };
 }
 
+/**
+ * Floats a collapsed offcanvas sidebar over content while the pointer rests on
+ * the left edge, holding it open for portaled panel menus and handing off to
+ * the expanded state without replaying the slide.
+ */
+function useSidebarHoverPeek(enabled: boolean) {
+  const [peeking, setPeeking] = React.useState(false);
+  const [exit, setExit] = React.useState<"closing" | "handoff" | null>(null);
+  const panelRef = React.useRef<HTMLDivElement | null>(null);
+  const openTimeoutRef = React.useRef(0);
+  const closeTimeoutRef = React.useRef(0);
+
+  // Adjusted during render so opening the sidebar for real drops the peek before
+  // the next paint; collapsing again then needs a fresh dwell on the edge.
+  if (!enabled && peeking) {
+    setPeeking(false);
+    setExit("handoff");
+  } else if (!enabled && exit === "closing") {
+    setExit(null);
+  }
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- clears exit phase after CSS slide-out timer or single-frame handoff
+  React.useEffect(() => {
+    if (exit === "closing") {
+      const timeout = window.setTimeout(() => setExit(null), SIDEBAR_HOVER_PEEK_EXIT_MS);
+      return () => window.clearTimeout(timeout);
+    }
+    if (exit === "handoff") {
+      const frame = window.requestAnimationFrame(() => setExit(null));
+      return () => window.cancelAnimationFrame(frame);
+    }
+  }, [exit]);
+
+  const onEdgePointerEnter = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (!enabled || !isHoverPeekPointerType(event.pointerType)) return;
+    window.clearTimeout(openTimeoutRef.current);
+    openTimeoutRef.current = window.setTimeout(() => {
+      setPeeking(true);
+      setExit(null);
+    }, SIDEBAR_HOVER_PEEK_OPEN_DELAY_MS);
+  };
+
+  const onEdgePointerLeave = () => {
+    window.clearTimeout(openTimeoutRef.current);
+  };
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes to window pointer, document menu, and MutationObserver events while peeking
+  React.useEffect(() => {
+    if (!peeking) return;
+    const panel = panelRef.current;
+    if (!panel) return;
+    const panelWidth = panel.offsetWidth;
+    let pointerX = 0;
+    let contextMenuFromPanel = false;
+
+    const cancelClose = () => {
+      window.clearTimeout(closeTimeoutRef.current);
+      closeTimeoutRef.current = 0;
+    };
+
+    const evaluate = () => {
+      const shouldClose = shouldClosePeekForPointer({
+        holdOpen:
+          panel.querySelector(SIDEBAR_HOVER_PEEK_HOLD_OPEN_SELECTOR) !== null ||
+          (contextMenuFromPanel && isContextMenuOpen()),
+        panelWidth,
+        pointerX,
+      });
+      if (!shouldClose) {
+        cancelClose();
+        return;
+      }
+      if (closeTimeoutRef.current) return;
+      closeTimeoutRef.current = window.setTimeout(() => {
+        closeTimeoutRef.current = 0;
+        setPeeking(false);
+        setExit("closing");
+      }, SIDEBAR_HOVER_PEEK_CLOSE_DELAY_MS);
+    };
+
+    const onPointerMove = (event: PointerEvent) => {
+      pointerX = event.clientX;
+      evaluate();
+    };
+    const onContextMenu = (event: MouseEvent) => {
+      contextMenuFromPanel = event.target instanceof Node && panel.contains(event.target);
+    };
+    const onViewportLeave = () => {
+      pointerX = Number.POSITIVE_INFINITY;
+      evaluate();
+    };
+    const menuObserver = new MutationObserver(evaluate);
+    const contextMenuObserver = new MutationObserver(evaluate);
+
+    window.addEventListener("pointermove", onPointerMove, { passive: true });
+    // Capture phase: row handlers may stop the event before it bubbles.
+    document.addEventListener("contextmenu", onContextMenu, true);
+    document.documentElement.addEventListener("mouseleave", onViewportLeave);
+    menuObserver.observe(panel, { attributeFilter: ["aria-expanded"], subtree: true });
+    contextMenuObserver.observe(document.body, { childList: true });
+    return () => {
+      window.removeEventListener("pointermove", onPointerMove);
+      document.removeEventListener("contextmenu", onContextMenu, true);
+      document.documentElement.removeEventListener("mouseleave", onViewportLeave);
+      menuObserver.disconnect();
+      contextMenuObserver.disconnect();
+      cancelClose();
+    };
+  }, [peeking]);
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- clears pending hover open/close timers on unmount
+  React.useEffect(
+    () => () => {
+      window.clearTimeout(openTimeoutRef.current);
+      window.clearTimeout(closeTimeoutRef.current);
+    },
+    [],
+  );
+
+  const phase = peeking ? "open" : (exit ?? undefined);
+  return { onEdgePointerEnter, onEdgePointerLeave, panelRef, phase };
+}
+
 function Sidebar({
   side = "left",
   variant = "sidebar",
   collapsible = "offcanvas",
+  hoverPeek = false,
   resizable = false,
   className,
   children,
@@ -312,6 +445,8 @@ function Sidebar({
   side?: "left" | "right";
   variant?: "sidebar" | "floating" | "inset";
   collapsible?: "offcanvas" | "icon" | "none";
+  /** Reveal the collapsed panel while the pointer rests on the window edge. */
+  hoverPeek?: boolean;
   resizable?: boolean | SidebarResizableOptions;
 }) {
   const { isMobile, state, openMobile, setOpenMobile, setMobileSheetMounted } = useSidebar();
@@ -326,6 +461,11 @@ function Sidebar({
 
   const resolvedResizable = resolveSidebarResizable({ collapsible, isMobile, resizable });
   const instanceContextValue: SidebarInstanceContextProps = { side, resizable: resolvedResizable };
+  // Left side only: the peek region is measured from the window's left edge.
+  const hoverPeekAvailable = hoverPeek && side === "left" && collapsible === "offcanvas";
+  const { onEdgePointerEnter, onEdgePointerLeave, panelRef, phase } = useSidebarHoverPeek(
+    hoverPeekAvailable && offcanvasCollapsed,
+  );
 
   if (collapsible === "none") {
     return (
@@ -401,7 +541,8 @@ function Sidebar({
         className="group peer hidden text-sidebar-foreground md:block"
         data-collapsible={state === "collapsed" ? collapsible : ""}
         data-collapsible-mode={collapsible}
-        inert={offcanvasCollapsed}
+        data-peek={phase}
+        inert={offcanvasCollapsed && phase !== "open"}
         data-side={side}
         data-slot="sidebar"
         data-state={state}
@@ -429,13 +570,30 @@ function Sidebar({
             variant === "floating" || variant === "inset"
               ? "p-2 group-data-[collapsible=icon]:w-[calc(var(--sidebar-width-icon)+(--spacing(4))+2px)]"
               : "group-data-[collapsible=icon]:w-(--sidebar-width-icon) group-data-[side=left]:border-r group-data-[side=right]:border-l",
+            // The gap above stays at zero width, so peeking never reflows content.
+            "group-data-peek:z-45 group-data-[peek=handoff]:transition-none!",
             className,
           )}
           data-slot="sidebar-container"
+          ref={panelRef}
           {...props}
         >
           <div
-            className="flex h-full w-full flex-col bg-sidebar surface-grain group-data-[variant=floating]:rounded-lg group-data-[variant=floating]:border group-data-[variant=floating]:border-sidebar-border group-data-[variant=floating]:shadow-sm/5"
+            className={cn(
+              "flex h-full w-full flex-col bg-sidebar surface-grain group-data-[variant=floating]:rounded-lg group-data-[variant=floating]:border group-data-[variant=floating]:border-sidebar-border group-data-[variant=floating]:shadow-sm/5",
+              // The peek slides the inner panel rather than the container's
+              // `left`, so it stays on the compositor and never contends with
+              // the panel animation setting. Only while collapsed: opening the
+              // sidebar for real from a peek must not replay the slide.
+              hoverPeekAvailable && [
+                "group-data-[state=collapsed]:transition-[translate,box-shadow] group-data-[state=collapsed]:ease-[cubic-bezier(0.32,0.72,0,1)]",
+                "group-data-[peek=open]:translate-x-(--sidebar-width) group-data-[peek=open]:duration-200 group-data-[peek=closing]:duration-150",
+                "group-data-[state=collapsed]:group-data-peek:border-r group-data-[state=collapsed]:group-data-peek:border-sidebar-border",
+                "group-data-[peek=open]:shadow-[0_0_32px_-8px_rgb(0_0_0/45%)] dark:group-data-[peek=open]:shadow-[0_0_36px_-8px_rgb(0_0_0/70%)]",
+                // Reduced motion: appear and disappear in place with a fade instead of sliding.
+                "motion-reduce:group-data-[state=collapsed]:transition-opacity motion-reduce:group-data-[state=collapsed]:group-[:not([data-peek=open])]:opacity-0 motion-reduce:group-data-[peek=closing]:translate-x-(--sidebar-width)",
+              ],
+            )}
             data-sidebar="sidebar"
             data-slot="sidebar-inner"
           >
@@ -443,7 +601,16 @@ function Sidebar({
           </div>
         </div>
       </div>
-      {offcanvasCollapsed && side === "left" && resolvedResizable?.collapseOnResize && (
+      {hoverPeekAvailable && offcanvasCollapsed && phase !== "open" ? (
+        <div
+          aria-hidden="true"
+          className="fixed inset-y-0 left-0 z-45 w-2"
+          data-slot="sidebar-peek-edge"
+          onPointerEnter={onEdgePointerEnter}
+          onPointerLeave={onEdgePointerLeave}
+        />
+      ) : null}
+      {offcanvasCollapsed && !phase && side === "left" && resolvedResizable?.collapseOnResize && (
         <SidebarRestoreHandle options={resolvedResizable} />
       )}
     </SidebarInstanceContext>

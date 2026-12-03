@@ -22,6 +22,10 @@ Turn on **Settings → Appearance → Render math** (per device) to render LaTeX
 - Currency like `$5 and $10` stays plain text; use `\$` to escape other literal dollar signs.
 - Copying a formula or exporting a table preserves the raw TeX. The composer keeps TeX source editable.
 
+## Reveal the sidebar on hover
+
+On web and desktop, turn on **Reveal sidebar on hover** under **Settings → Appearance → Advanced**. While the sidebar is closed, rest the pointer on the left edge of the window to see your threads without reopening it. To keep the sidebar open, use its toggle.
+
 ## Motion
 
 Sidebars, the right panel, and the terminal drawer open immediately by default. Adjust **Settings → Appearance → Panel animations** (0–400 ms) to enable transitions, unless OS reduced motion is enabled.

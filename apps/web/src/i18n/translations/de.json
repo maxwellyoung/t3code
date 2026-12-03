@@ -22318,5 +22318,9 @@
         "v": "v"
       }
     }
-  ]
+  ],
+  "7edb6cd08f8f8600": "Blendet die eingeklappte Seitenleiste als Overlay ein, solange der Zeiger am linken Rand ruht.",
+  "d5d79670432eda57": "Seitenleiste beim Zeigen auf Standard zurücksetzen",
+  "e0e129fe3a08d7c5": "Seitenleiste beim Zeigen einblenden",
+  "e6e25d508b3ca01a": "seitenleiste sidebar hover peek rand einblenden overlay eingeklappt threads gleiten"
 }

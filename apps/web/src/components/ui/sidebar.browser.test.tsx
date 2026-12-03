@@ -321,3 +321,79 @@ it("opens the mobile sheet without a transition while panel animations are off",
   expect(popup).not.toBeNull();
   expect(getComputedStyle(popup!).transitionDuration).toBe("0s");
 });
+
+it("peeks the collapsed sidebar on left-edge dwell without reflow and closes after the pointer leaves", async () => {
+  await page.viewport(1280, 800);
+  const onPeekAction = vi.fn();
+  await using screen = await render(
+    <div data-panel-animations="false">
+      <SidebarProvider defaultOpen={false}>
+        <Sidebar
+          collapsible="offcanvas"
+          hoverPeek
+          resizable={{ collapseOnResize: true, minWidth: 200, maxWidth: 600 }}
+        >
+          <button type="button" onClick={onPeekAction}>
+            Peek action
+          </button>
+        </Sidebar>
+        <SidebarTrigger />
+      </SidebarProvider>
+    </div>,
+    { router: false /* no routes involved */ },
+  );
+
+  const sidebar = screen.container.querySelector<HTMLElement>('[data-slot="sidebar"]')!;
+  const gap = sidebar.querySelector<HTMLElement>('[data-slot="sidebar-gap"]')!;
+  const inner = sidebar.querySelector<HTMLElement>('[data-slot="sidebar-inner"]')!;
+  const edge = screen.container.querySelector<HTMLElement>('[data-slot="sidebar-peek-edge"]')!;
+
+  expect(sidebar.inert).toBe(true);
+  expect(gap.getBoundingClientRect().width).toBe(0);
+  expect(sidebar.contains(edge)).toBe(false);
+
+  edge.dispatchEvent(new PointerEvent("pointerover", { bubbles: true, pointerType: "mouse" }));
+
+  await vi.waitFor(() => expect(sidebar.dataset.peek).toBe("open"));
+  expect(sidebar.inert).toBe(false);
+  expect(gap.getBoundingClientRect().width).toBe(0);
+  expect(screen.container.querySelector('[data-slot="sidebar-restore-edge"]')).toBeNull();
+  expect(getComputedStyle(inner).transitionDuration).toContain("0.2s");
+  await vi.waitFor(() => expect(inner.getBoundingClientRect().left).toBeGreaterThanOrEqual(-1));
+
+  screen.container.querySelector<HTMLButtonElement>("button")?.click();
+  expect(onPeekAction).toHaveBeenCalledTimes(1);
+
+  window.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, clientX: 600 }));
+  await vi.waitFor(() => expect(sidebar.dataset.peek).toBe("closing"));
+  expect(sidebar.inert).toBe(true);
+  await vi.waitFor(() => expect(sidebar.dataset.peek).toBeUndefined());
+  await vi.waitFor(() => expect(inner.getBoundingClientRect().right).toBeLessThanOrEqual(1));
+});
+
+it("hands off a peeking sidebar to expanded state without dropping offscreen", async () => {
+  await page.viewport(1280, 800);
+  await using screen = await render(
+    <div data-panel-animations="false">
+      <SidebarProvider defaultOpen={false}>
+        <Sidebar collapsible="offcanvas" hoverPeek>
+          <span>Sidebar content</span>
+        </Sidebar>
+        <SidebarTrigger />
+      </SidebarProvider>
+    </div>,
+    { router: false /* no routes involved */ },
+  );
+
+  const sidebar = screen.container.querySelector<HTMLElement>('[data-slot="sidebar"]')!;
+  const inner = sidebar.querySelector<HTMLElement>('[data-slot="sidebar-inner"]')!;
+  const edge = screen.container.querySelector<HTMLElement>('[data-slot="sidebar-peek-edge"]')!;
+
+  edge.dispatchEvent(new PointerEvent("pointerover", { bubbles: true, pointerType: "mouse" }));
+  await vi.waitFor(() => expect(sidebar.dataset.peek).toBe("open"));
+
+  screen.container.querySelector<HTMLElement>('[data-slot="sidebar-trigger"]')!.click();
+  await vi.waitFor(() => expect(sidebar.dataset.state).toBe("expanded"));
+  expect(sidebar.inert).toBe(false);
+  expect(inner.getBoundingClientRect().left).toBe(0);
+});

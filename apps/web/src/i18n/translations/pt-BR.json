@@ -22264,5 +22264,9 @@
         "v": "v"
       }
     }
-  ]
+  ],
+  "7edb6cd08f8f8600": "Mostra a barra lateral recolhida como sobreposição enquanto o ponteiro fica na borda esquerda.",
+  "d5d79670432eda57": "Redefinir mostrar barra lateral ao passar o mouse para o padrão",
+  "e0e129fe3a08d7c5": "Mostrar barra lateral ao passar o mouse",
+  "e6e25d508b3ca01a": "barra lateral sidebar hover peek borda mostrar sobreposição recolhida threads deslizar"
 }

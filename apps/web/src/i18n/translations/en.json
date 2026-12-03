@@ -21960,5 +21960,9 @@
         "v": "v"
       }
     }
-  ]
+  ],
+  "7edb6cd08f8f8600": "Reveal the collapsed sidebar as an overlay while the pointer rests on the left edge.",
+  "d5d79670432eda57": "Reset reveal sidebar on hover to default",
+  "e0e129fe3a08d7c5": "Reveal sidebar on hover",
+  "e6e25d508b3ca01a": "sidebar hover peek edge reveal overlay collapsed threads slide"
 }

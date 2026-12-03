@@ -427,6 +427,12 @@ export const SETTINGS_SEARCH_ITEMS = [
     to: "/settings/appearance",
   },
   {
+    id: "sidebar-hover-peek",
+    title: msg("Reveal sidebar on hover"),
+    to: "/settings/appearance",
+    searchTerms: [msg("sidebar hover peek edge reveal overlay collapsed threads slide")],
+  },
+  {
     id: "environment-identification",
     title: msg("Environment identification"),
     to: "/settings/appearance",

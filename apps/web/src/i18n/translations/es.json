@@ -22250,5 +22250,9 @@
         "v": "v"
       }
     }
-  ]
+  ],
+  "7edb6cd08f8f8600": "Muestra la barra lateral contraída como superposición mientras el cursor descansa en el borde izquierdo.",
+  "d5d79670432eda57": "Restablecer mostrar la barra lateral al pasar el cursor al valor predeterminado",
+  "e0e129fe3a08d7c5": "Mostrar la barra lateral al pasar el cursor",
+  "e6e25d508b3ca01a": "barra lateral sidebar hover peek borde mostrar superposición contraída hilos deslizar"
 }

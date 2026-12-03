@@ -23858,5 +23858,9 @@
         "v": "v"
       }
     }
-  ]
+  ],
+  "7edb6cd08f8f8600": "Pokazuje zwinięty pasek boczny jako nakładkę, gdy kursor spoczywa przy lewej krawędzi.",
+  "d5d79670432eda57": "Przywróć domyślne ustawienie pokazywania paska bocznego po najechaniu",
+  "e0e129fe3a08d7c5": "Pokaż pasek boczny po najechaniu",
+  "e6e25d508b3ca01a": "pasek boczny sidebar hover peek krawędź pokaż nakładka zwinięty wątki wysuwanie"
 }

@@ -405,6 +405,7 @@ export function AppearanceSettingsPanel() {
         <AdvancedSettings
           targetIds={[
             searchableSetting("panel-animations").id,
+            searchableSetting("sidebar-hover-peek").id,
             searchableSetting("environment-identification").id,
             // Environment identification's search result lands on this section.
             "appearance-interface",
@@ -460,6 +461,32 @@ export function AppearanceSettingsPanel() {
                   }
                 />
               ) : null
+            }
+          />
+          <SettingsRow
+            {...searchableSetting("sidebar-hover-peek")}
+            description={gt`Reveal the collapsed sidebar as an overlay while the pointer rests on the left edge.`}
+            resetAction={
+              settings.sidebarHoverPeekEnabled !==
+              DEFAULT_UNIFIED_SETTINGS.sidebarHoverPeekEnabled ? (
+                <SettingResetButton
+                  ariaLabel={gt`Reset reveal sidebar on hover to default`}
+                  onClick={() =>
+                    updateSettings({
+                      sidebarHoverPeekEnabled: DEFAULT_UNIFIED_SETTINGS.sidebarHoverPeekEnabled,
+                    })
+                  }
+                />
+              ) : null
+            }
+            control={
+              <Switch
+                checked={settings.sidebarHoverPeekEnabled}
+                onCheckedChange={(checked) =>
+                  updateSettings({ sidebarHoverPeekEnabled: Boolean(checked) })
+                }
+                aria-label={gt`Reveal sidebar on hover`}
+              />
             }
           />
           <SettingsRow

@@ -22114,5 +22114,9 @@
         "v": "v"
       }
     }
-  ]
+  ],
+  "7edb6cd08f8f8600": "Visar den ihopfällda sidopanelen som ett överlägg medan pekaren vilar mot vänsterkanten.",
+  "d5d79670432eda57": "Återställ visa sidopanelen vid hovring till standard",
+  "e0e129fe3a08d7c5": "Visa sidopanelen vid hovring",
+  "e6e25d508b3ca01a": "sidopanel sidebar hover peek kant visa överlägg ihopfälld trådar glida"
 }
